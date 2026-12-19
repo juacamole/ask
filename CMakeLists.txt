@@ -12,6 +12,7 @@ add_executable(ask
     src/main.cpp
     src/allam.cpp
     src/chat.cpp
+    src/render.cpp
     src/term.cpp
 )
 target_compile_options(ask PRIVATE -Wall -Wextra -Wpedantic)

@@ -1,4 +1,5 @@
 #include "chat.hpp"
+#include "render.hpp"
 #include "term.hpp"
 
 #include <httplib.h>
@@ -28,6 +29,7 @@ std::string metrics(const json& timings, double secs) {
 }
 
 void reply(const std::string& model, json& history) {
+    Renderer renderer;
     std::string buf, answer, reasoning;
     json timings = json::object();
     auto start = std::chrono::steady_clock::now();
@@ -53,12 +55,12 @@ void reply(const std::string& model, json& history) {
                     out(color::reset, "\n\n");
                 }
                 answer += s;
-                out(s);
+                renderer.feed(s);
             }
         }
         return !interrupted;
     });
-    out(color::reset);
+    renderer.finish();
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 
     if (interrupted) out(color::dim, "\n[interrupted]", color::reset, "\n\n");
