@@ -72,7 +72,9 @@ void reply(const std::string& model, json& history) {
         history.erase(history.end() - 1);
         return;
     }
-    history.push_back({{"role", "assistant"}, {"content", answer}});
+    json msg = {{"role", "assistant"}, {"content", answer}};
+    if (!reasoning.empty() && !interrupted) msg["reasoning_content"] = reasoning;
+    history.push_back(msg);
 }
 
 }
