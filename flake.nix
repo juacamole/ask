@@ -18,7 +18,7 @@
             fileset = pkgs.lib.fileset.unions [ ./CMakeLists.txt ./src ];
           };
           nativeBuildInputs = [ pkgs.cmake ];
-          buildInputs = [ pkgs.httplib pkgs.nlohmann_json ];
+          buildInputs = [ pkgs.httplib pkgs.nlohmann_json pkgs.readline ];
           meta.mainProgram = "ask";
         };
       });

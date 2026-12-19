@@ -1,5 +1,6 @@
 #include "allam.hpp"
 #include "chat.hpp"
+#include "prompt.hpp"
 #include "term.hpp"
 
 #include <nlohmann/json.hpp>
@@ -25,17 +26,17 @@ int main() {
     out(color::dim, "   /model · /clear · /exit · Ctrl-C stop reply", color::reset, "\n\n");
 
     auto history = nlohmann::json::array();
-    for (std::string line;;) {
+    while (true) {
         interrupted = 0;
-        out(color::accent, color::bold, "› ", color::reset);
-        if (!std::getline(std::cin, line) || line == "/exit") break;
-        if (line.empty()) continue;
-        if (line == "/clear") {
+        auto line = read_line();
+        if (!line || *line == "/exit") break;
+        if (line->empty()) continue;
+        if (*line == "/clear") {
             history.clear();
             out(color::dim, "cleared", color::reset, "\n\n");
             continue;
         }
-        if (line == "/model") {
+        if (*line == "/model") {
             if (auto m = pick_model(true); !m.empty() && m != model) {
                 model = m;
                 history.clear();
@@ -45,7 +46,7 @@ int main() {
             continue;
         }
         out("\n");
-        history.push_back({{"role", "user"}, {"content", line}});
+        history.push_back({{"role", "user"}, {"content", *line}});
         reply(model, history);
     }
     out("\n");
