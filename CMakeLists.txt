@@ -11,6 +11,7 @@ find_package(nlohmann_json REQUIRED)
 add_executable(ask
     src/main.cpp
     src/allam.cpp
+    src/chat.cpp
     src/term.cpp
 )
 target_compile_options(ask PRIVATE -Wall -Wextra -Wpedantic)

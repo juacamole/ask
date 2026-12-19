@@ -5,6 +5,8 @@
 
 namespace ask {
 
+volatile std::sig_atomic_t interrupted = 0;
+
 int menu(const std::string& title, const std::vector<std::string>& items) {
     termios old, raw;
     tcgetattr(0, &old);
