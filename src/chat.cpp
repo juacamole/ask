@@ -7,6 +7,7 @@
 #include <chrono>
 #include <cstdlib>
 #include <format>
+#include <map>
 
 namespace ask {
 
@@ -19,11 +20,28 @@ std::string base_url() {
     return url ? url : "http://127.0.0.1:8080";
 }
 
-std::string metrics(const json& timings, double secs) {
+json props(const std::string& model) {
+    static std::map<std::string, json> cache;
+    if (cache.contains(model)) return cache[model];
+    auto res = httplib::Client(base_url()).Get("/props?model=" + httplib::encode_query_component(model));
+    auto j = res && res->status == 200 ? json::parse(res->body, nullptr, false) : json();
+    return j.is_object() ? cache[model] = j : json::object();
+}
+
+std::string k(int n) {
+    if (n < 1000) return std::to_string(n);
+    return n < 100000 ? std::format("{:.1f}K", n / 1e3) : std::format("{:.0f}K", n / 1e3);
+}
+
+std::string metrics(const json& timings, const std::string& model, double secs) {
     if (timings.empty()) return std::format("{:.1f}s", secs);
     auto t = [&](const char* key) { return timings.value(key, 0.0); };
-    return std::format("{:.1f} tok/s · {} tok · prompt {} tok @ {:.0f} tok/s · {:.1f}s", t("predicted_per_second"),
-                       int(t("predicted_n")), int(t("prompt_n")), t("prompt_per_second"), secs);
+    int cached = t("cache_n"), prompt = t("prompt_n"), gen = t("predicted_n"), used = cached + prompt + gen;
+    int max = props(model).value("/default_generation_settings/n_ctx"_json_pointer, 0);
+    auto line = std::format("{:.1f} tok/s · {} tok · prompt {} new + {} cached @ {:.0f} tok/s · {:.1f}s · ctx {}",
+                            t("predicted_per_second"), gen, k(prompt), k(cached), t("prompt_per_second"), secs, k(used));
+    if (max) line += std::format("/{} ({:.1f}%)", k(max), 100.0 * used / max);
+    return line;
 }
 
 }
@@ -66,7 +84,7 @@ void reply(const std::string& model, json& history) {
     if (interrupted) out(color::dim, "\n[interrupted]", color::reset, "\n\n");
     else if (!res) return out(color::error, "request failed: ", httplib::to_string(res.error()), color::reset, "\n\n");
     else if (res->status != 200) return out(color::error, "HTTP ", res->status, " ", buf, color::reset, "\n\n");
-    else out("\n\n", color::dim, "  ", metrics(timings, secs), color::reset, "\n\n");
+    else out("\n\n", color::dim, "  ", metrics(timings, model, secs), color::reset, "\n\n");
 
     if (answer.empty()) {
         history.erase(history.end() - 1);
