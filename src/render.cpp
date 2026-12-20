@@ -44,7 +44,6 @@ void Renderer::put(char c) {
             lang_.clear();
             if (!code_) out(color::frame, "╰────", color::reset);
         } else if (c != '`') {
-            bol_ = false;
             flush();
         }
         return;
