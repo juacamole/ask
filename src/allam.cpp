@@ -40,7 +40,7 @@ bool load(const std::string& id) {
     auto start = steady_clock::now();
     for (int i = 0; !is_loaded(id); ++i) {
         auto secs = duration_cast<seconds>(steady_clock::now() - start).count();
-        if (secs > 15 * 60) {
+        if (interrupted || secs > 15 * 60) {
             out("\r\033[K");
             return false;
         }
