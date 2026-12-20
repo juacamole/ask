@@ -44,6 +44,11 @@ std::string metrics(const json& timings, const std::string& model, double secs) 
     return line;
 }
 
+std::string error_message(const httplib::Result& res, const std::string& body) {
+    if (!res) return "request failed: " + httplib::to_string(res.error());
+    return std::format("HTTP {}: {}", res->status, body);
+}
+
 }
 
 void reply(const std::string& model, json& history) {
@@ -80,13 +85,13 @@ void reply(const std::string& model, json& history) {
     });
     renderer.finish();
     double secs = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+    bool ok = res && res->status == 200;
 
     if (interrupted) out(color::dim, "\n[interrupted]", color::reset, "\n\n");
-    else if (!res) return out(color::error, "request failed: ", httplib::to_string(res.error()), color::reset, "\n\n");
-    else if (res->status != 200) return out(color::error, "HTTP ", res->status, " ", buf, color::reset, "\n\n");
+    else if (!ok) out(color::error, error_message(res, buf), color::reset, "\n\n");
     else out("\n\n", color::dim, "  ", metrics(timings, model, secs), color::reset, "\n\n");
 
-    if (answer.empty()) {
+    if (answer.empty() || (!ok && !interrupted)) {
         history.erase(history.end() - 1);
         return;
     }
