@@ -16,6 +16,6 @@ extern volatile std::sig_atomic_t interrupted;
 
 template <class... T> void out(const T&... args) { (std::cout << ... << args) << std::flush; }
 
-int menu(const std::string& title, const std::vector<std::string>& items);
+int menu(const std::string& title, const std::vector<std::string>& items, int sel = 0);
 
 }

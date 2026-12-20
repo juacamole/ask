@@ -8,6 +8,7 @@
 #include <cstdlib>
 #include <format>
 #include <map>
+#include <regex>
 
 namespace ask {
 
@@ -46,20 +47,43 @@ std::string metrics(const json& timings, const std::string& model, double secs) 
 
 std::string error_message(const httplib::Result& res, const std::string& body) {
     if (!res) return "request failed: " + httplib::to_string(res.error());
-    return std::format("HTTP {}: {}", res->status, body);
+    auto j = json::parse(body, nullptr, false);
+    std::string msg = j.is_object() ? j.value("/error/message"_json_pointer, body) : body;
+    if (auto p = msg.rfind("Error: "); p != std::string::npos) msg.erase(0, p + 7);
+    return std::format("HTTP {}: {}", res->status, msg);
+}
+
+json request(const std::string& model, const std::string& effort, const json& history) {
+    json body = {{"model", model}, {"messages", history}, {"stream", true}};
+    if (effort.empty()) return body;
+    char* end;
+    double value = std::strtod(effort.c_str(), &end);
+    body["chat_template_kwargs"]["reasoning_effort"] = *end ? json(effort) : json(value);
+    if (effort == "off") body["chat_template_kwargs"]["enable_thinking"] = false;
+    return body;
 }
 
 }
 
-void reply(const std::string& model, json& history) {
+std::vector<std::string> effort_levels(const std::string& model) {
+    std::string tmpl = props(model).value("chat_template", ""), list;
+    std::smatch m;
+    if (std::regex_search(tmpl, m, std::regex(R"(reasoning_effort\s+(?:not\s+)?in\s*\(([^)]*)\))"))) list = m[1];
+    std::vector<std::string> levels{"default"};
+    std::regex quoted(R"(['"]([^'"]+)['"])");
+    for (std::sregex_iterator it(list.begin(), list.end(), quoted), end; it != end; ++it) levels.push_back((*it)[1]);
+    return levels;
+}
+
+void reply(const std::string& model, const std::string& effort, json& history) {
     Renderer renderer;
     std::string buf, answer, reasoning;
     json timings = json::object();
     auto start = std::chrono::steady_clock::now();
     httplib::Client cli(base_url());
     cli.set_read_timeout(600);
-    json body = {{"model", model}, {"messages", history}, {"stream", true}};
-    auto res = cli.Post("/v1/chat/completions", {}, body.dump(), "application/json", [&](const char* data, size_t n) {
+    auto body = request(model, effort, history).dump();
+    auto res = cli.Post("/v1/chat/completions", {}, body, "application/json", [&](const char* data, size_t n) {
         buf.append(data, n);
         for (size_t nl; (nl = buf.find('\n')) != std::string::npos; buf.erase(0, nl + 1)) {
             auto j = buf.starts_with("data: {") ? json::parse(buf.substr(6, nl - 6), nullptr, false) : json();

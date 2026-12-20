@@ -7,13 +7,13 @@ namespace ask {
 
 volatile std::sig_atomic_t interrupted = 0;
 
-int menu(const std::string& title, const std::vector<std::string>& items) {
+int menu(const std::string& title, const std::vector<std::string>& items, int sel) {
     termios old, raw;
     tcgetattr(0, &old);
     raw = old;
     raw.c_lflag &= ~(ICANON | ECHO);
     tcsetattr(0, TCSANOW, &raw);
-    int sel = 0, n = items.size();
+    int n = items.size();
     auto draw = [&] {
         for (int i = 0; i < n; ++i)
             out("\r\033[K", i == sel ? std::string(color::accent) + " ❯ " : "   ", i + 1, ". ", items[i], color::reset, "\n");
